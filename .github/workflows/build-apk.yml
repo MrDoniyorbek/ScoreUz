@@ -13,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Download project
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Java
@@ -22,7 +22,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Android project
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract project
         run: |
           unzip -o ScoreUz-Android-Starter.zip -d extracted
           cp -R extracted/ScoreUz/app .
@@ -30,10 +35,39 @@ jobs:
           cp extracted/ScoreUz/build.gradle.kts .
           cp extracted/ScoreUz/gradle.properties .
 
-      - name: Build APK
+      - name: Fix Java Kotlin compatibility
         run: |
-          gradle --version
-          gradle assembleDebug
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "uz.scoreuz.app"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "uz.scoreuz.app"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
